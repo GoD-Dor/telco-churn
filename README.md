@@ -347,3 +347,42 @@ files, compatible dependencies, and access to the source dataset.
 
 MLflow records experiment metadata and model artifacts but does
 not replace source-code or dataset version control.
+
+
+---
+
+# TP04 — Testing and Code Quality
+
+TP04 introduces automated behavioral tests, code quality checks,
+coverage analysis and Git pre-commit hooks.
+
+## Install Dependencies
+
+    uv sync --locked
+
+## Run Tests
+
+    uv run pytest tests/ -q
+
+## Run Ruff
+
+    uv run ruff check telco_churn tests
+    uv run ruff format --check telco_churn tests
+
+## Check Coverage
+
+    uv run pytest tests/ --cov=telco_churn --cov-report=term-missing --cov-report=xml:coverage.xml
+
+## Install and Run Pre-commit
+
+    uv run pre-commit validate-config
+    uv run pre-commit install
+    uv run pre-commit run --all-files
+
+The test suite verifies input schema validation, missing values,
+unknown categories, probability outputs, and model persistence.
+
+All four tests passed. The measured package line coverage was 100%.
+
+See reports/tp04_summary.md for the regression demonstration,
+coverage interpretation and Quality Gate discussion.

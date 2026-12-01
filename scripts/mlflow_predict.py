@@ -1,6 +1,5 @@
-
-from pathlib import Path
 import json
+from pathlib import Path
 
 import mlflow
 import mlflow.sklearn
@@ -25,7 +24,7 @@ sample = pd.read_json(sample_path, orient="records")
 # Apply the same stateless parsing as during training
 sample["TotalCharges"] = pd.to_numeric(
     sample["TotalCharges"].astype("string").str.strip().replace("", np.nan),
-    errors="raise"
+    errors="raise",
 )
 
 # No training or refitting
@@ -39,12 +38,7 @@ with expected_path.open("r", encoding="utf-8") as file:
     expected = json.load(file)
 
 assert predictions.tolist() == expected["predictions"]
-assert np.allclose(
-    probabilities,
-    expected["probabilities"],
-    rtol=1e-7,
-    atol=1e-9
-)
+assert np.allclose(probabilities, expected["probabilities"], rtol=1e-7, atol=1e-9)
 
 print("\n=== MLFLOW REGISTRY INFERENCE ===")
 print("Model URI:", model_uri)
