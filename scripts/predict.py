@@ -1,6 +1,6 @@
-
-from pathlib import Path
 import json
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -20,26 +20,19 @@ sample = pd.read_json(sample_path, orient="records")
 # Same input parsing policy used during training
 sample["TotalCharges"] = pd.to_numeric(
     sample["TotalCharges"].astype("string").str.strip().replace("", np.nan),
-    errors="raise"
+    errors="raise",
 )
 
 # Predict WITHOUT calling fit()
 predictions = model.predict(sample)
-probabilities = model.predict_proba(sample)[
-    :, list(model.classes_).index(1)
-]
+probabilities = model.predict_proba(sample)[:, list(model.classes_).index(1)]
 
 with expected_path.open("r", encoding="utf-8") as file:
     expected = json.load(file)
 
 # Compare loaded pipeline with original pipeline
 assert predictions.tolist() == expected["predictions"]
-assert np.allclose(
-    probabilities,
-    expected["probabilities"],
-    rtol=1e-7,
-    atol=1e-9
-)
+assert np.allclose(probabilities, expected["probabilities"], rtol=1e-7, atol=1e-9)
 
 print("\n=== RELOAD VERIFICATION ===")
 print("Predictions:", predictions.tolist())

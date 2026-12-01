@@ -1,8 +1,8 @@
-
-from pathlib import Path
-import pandas as pd
-import mlflow
 import subprocess
+from pathlib import Path
+
+import mlflow
+import pandas as pd
 
 # Connect to local MLflow tracking server
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
@@ -22,23 +22,16 @@ print("\nChurn distribution:")
 print(df["Churn"].value_counts())
 
 
-
 from sklearn.model_selection import train_test_split
 
 # First split: 60% training, 40% remaining
 train_df, remaining_df = train_test_split(
-    df,
-    test_size=0.4,
-    stratify=df["Churn"],
-    random_state=42
+    df, test_size=0.4, stratify=df["Churn"], random_state=42
 )
 
 # Second split: 20% validation, 20% test
 valid_df, test_df = train_test_split(
-    remaining_df,
-    test_size=0.5,
-    stratify=remaining_df["Churn"],
-    random_state=42
+    remaining_df, test_size=0.5, stratify=remaining_df["Churn"], random_state=42
 )
 
 print("\nDataset splits:")
@@ -59,8 +52,8 @@ assert valid_ids.isdisjoint(test_ids)
 print("\nCustomer ID overlap check: PASSED")
 
 
-from sklearn.linear_model import LogisticRegression
 from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix
 
 # Select the two features required for the first model
@@ -87,7 +80,6 @@ print("Confusion matrix [0=No, 1=Yes]:")
 print(confusion_matrix(y_valid, y_pred, labels=[0, 1]))
 
 
-
 # Train majority-class baseline
 baseline = DummyClassifier(strategy="most_frequent")
 baseline.fit(X_train, y_train)
@@ -100,8 +92,6 @@ print("Confusion matrix [0=No, 1=Yes]:")
 print(confusion_matrix(y_valid, baseline_pred, labels=[0, 1]))
 
 
-
-
 # Inspect TotalCharges before preprocessing
 charges = df["TotalCharges"].astype("string")
 
@@ -110,9 +100,7 @@ missing_values = charges.isna().sum()
 
 numeric_values = pd.to_numeric(charges, errors="coerce")
 conversion_failures = (
-    numeric_values.isna()
-    & charges.notna()
-    & charges.str.strip().ne("")
+    numeric_values.isna() & charges.notna() & charges.str.strip().ne("")
 ).sum()
 
 print("\n=== TotalCharges Inspection ===")
@@ -122,19 +110,10 @@ print("Missing values:", missing_values)
 print("Nonblank conversion failures:", conversion_failures)
 
 
-
 # Define the six features required for TP02
-numeric_features = [
-    "tenure",
-    "MonthlyCharges",
-    "TotalCharges"
-]
+numeric_features = ["tenure", "MonthlyCharges", "TotalCharges"]
 
-categorical_features = [
-    "Contract",
-    "InternetService",
-    "PaymentMethod"
-]
+categorical_features = ["Contract", "InternetService", "PaymentMethod"]
 
 all_features = numeric_features + categorical_features
 
@@ -150,10 +129,7 @@ for X in [X_train_full, X_valid_full]:
     X["TotalCharges"] = X["TotalCharges"].replace("", float("nan"))
 
     # Reject malformed nonblank numeric values
-    X["TotalCharges"] = pd.to_numeric(
-        X["TotalCharges"],
-        errors="raise"
-    )
+    X["TotalCharges"] = pd.to_numeric(X["TotalCharges"], errors="raise")
 
 print("\n=== Full Feature Preparation ===")
 print("Training shape:", X_train_full.shape)
@@ -166,36 +142,38 @@ print("\nMissing TotalCharges (training):")
 print(X_train_full["TotalCharges"].isna().sum())
 
 
-from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 # Numeric preprocessing
-numeric_transformer = Pipeline([
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler())
-])
+numeric_transformer = Pipeline(
+    [("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]
+)
 
 # Categorical preprocessing
-categorical_transformer = Pipeline([
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("encoder", OneHotEncoder(handle_unknown="ignore"))
-])
+categorical_transformer = Pipeline(
+    [
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore")),
+    ]
+)
 
 # Apply the appropriate transformations to each column
-preprocessor = ColumnTransformer([
-    ("num", numeric_transformer, numeric_features),
-    ("cat", categorical_transformer, categorical_features)
-])
+preprocessor = ColumnTransformer(
+    [
+        ("num", numeric_transformer, numeric_features),
+        ("cat", categorical_transformer, categorical_features),
+    ]
+)
 
 # Complete pipeline: preprocessing + model
-full_pipeline = Pipeline([
-    ("preprocessor", preprocessor),
-    ("classifier", LogisticRegression(max_iter=1000))
-])
+full_pipeline = Pipeline(
+    [("preprocessor", preprocessor), ("classifier", LogisticRegression(max_iter=1000))]
+)
 
 # Fit ONLY on training data
 full_pipeline.fit(X_train_full, y_train)
@@ -209,37 +187,27 @@ print("Confusion matrix [0=No, 1=Yes]:")
 print(confusion_matrix(y_valid, y_pred_full, labels=[0, 1]))
 
 
-
 from sklearn.base import clone
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+
 
 # Create a fresh pipeline for every classifier
 def build_pipeline(classifier):
-    return Pipeline([
-        ("preprocessor", clone(preprocessor)),
-        ("classifier", clone(classifier))
-    ])
+    return Pipeline(
+        [("preprocessor", clone(preprocessor)), ("classifier", clone(classifier))]
+    )
+
 
 # Four models to compare
 models = {
     "Logistic Regression": LogisticRegression(max_iter=1000),
-
-    "Decision Tree": DecisionTreeClassifier(
-        max_depth=5,
-        random_state=42
-    ),
-
+    "Decision Tree": DecisionTreeClassifier(max_depth=5, random_state=42),
     "Random Forest": RandomForestClassifier(
-        n_estimators=100,
-        max_depth=10,
-        random_state=42
+        n_estimators=100, max_depth=10, random_state=42
     ),
-
-    "Majority Baseline": DummyClassifier(
-        strategy="most_frequent"
-    )
+    "Majority Baseline": DummyClassifier(strategy="most_frequent"),
 }
 
 print("\n=== Model Candidates ===")
@@ -247,71 +215,55 @@ for name, classifier in models.items():
     print(name, ":", classifier.__class__.__name__)
 
 
-import time
-import json
-from pathlib import Path
-
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    average_precision_score,
-    confusion_matrix
-)
-
 # Primary selection metric: Average Precision
 # Churn = Yes (1) is the positive class.
 # Fixed classification threshold: 0.5
-
-
 import hashlib
-import subprocess
+import json
+import time
+from pathlib import Path
+
 import mlflow
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 # Data identity
 source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
 
 # Git identity
-git_commit = subprocess.check_output(
-    ["git", "rev-parse", "HEAD"],
-    text=True
-).strip()
+git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
-git_dirty = bool(subprocess.check_output(
-    ["git", "status", "--porcelain"],
-    text=True
-).strip())
-
-# Record dataset metadata once
-train_dataset = mlflow.data.from_pandas(
-    train_df,
-    name="telco_train",
-    targets="Churn"
+git_dirty = bool(
+    subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
 )
 
+# Record dataset metadata once
+train_dataset = mlflow.data.from_pandas(train_df, name="telco_train", targets="Churn")
+
 valid_dataset = mlflow.data.from_pandas(
-    valid_df,
-    name="telco_validation",
-    targets="Churn"
+    valid_df, name="telco_validation", targets="Churn"
 )
 
 results = []
 fitted_models = {}
 
 for name, classifier in models.items():
-
     run_name = name.lower().replace(" ", "-")
 
     with mlflow.start_run(run_name=run_name) as run:
-
         candidate = build_pipeline(classifier)
 
         # Log parameters
         params = {
             "model_type": classifier.__class__.__name__,
             "random_state_split": 42,
-            "threshold": 0.5
+            "threshold": 0.5,
         }
 
         for key, value in classifier.get_params().items():
@@ -321,18 +273,20 @@ for name, classifier in models.items():
                 "max_iter",
                 "random_state",
                 "C",
-                "strategy"
+                "strategy",
             ]:
                 params[key] = str(value)
 
         mlflow.log_params(params)
 
         # Log provenance
-        mlflow.set_tags({
-            "git_commit": git_commit,
-            "git_dirty": str(git_dirty),
-            "data_sha256": source_hash
-        })
+        mlflow.set_tags(
+            {
+                "git_commit": git_commit,
+                "git_dirty": str(git_dirty),
+                "data_sha256": source_hash,
+            }
+        )
 
         # Log datasets with separate contexts
         mlflow.log_input(train_dataset, context="training")
@@ -345,61 +299,56 @@ for name, classifier in models.items():
 
         # Validation predictions
         positive_index = list(candidate.classes_).index(1)
-        y_scores = candidate.predict_proba(
-            X_valid_full
-        )[:, positive_index]
+        y_scores = candidate.predict_proba(X_valid_full)[:, positive_index]
 
         y_pred = (y_scores >= 0.5).astype(int)
 
         metrics = {
             "model": name,
-            "average_precision": float(
-                average_precision_score(y_valid, y_scores)
-            ),
+            "average_precision": float(average_precision_score(y_valid, y_scores)),
             "accuracy": float(accuracy_score(y_valid, y_pred)),
-            "precision": float(
-                precision_score(y_valid, y_pred, zero_division=0)
-            ),
-            "recall": float(
-                recall_score(y_valid, y_pred, zero_division=0)
-            ),
-            "f1": float(
-                f1_score(y_valid, y_pred, zero_division=0)
-            ),
+            "precision": float(precision_score(y_valid, y_pred, zero_division=0)),
+            "recall": float(recall_score(y_valid, y_pred, zero_division=0)),
+            "f1": float(f1_score(y_valid, y_pred, zero_division=0)),
             "fit_seconds": round(fit_time, 4),
             "confusion_matrix": confusion_matrix(
                 y_valid, y_pred, labels=[0, 1]
-            ).tolist()
+            ).tolist(),
         }
 
         # Record validation metrics in MLflow
-        mlflow.log_metrics({
-            "val_average_precision": metrics["average_precision"],
-            "val_accuracy": metrics["accuracy"],
-            "val_precision": metrics["precision"],
-            "val_recall": metrics["recall"],
-            "val_f1": metrics["f1"],
-            "fit_seconds": metrics["fit_seconds"]
-        })
+        mlflow.log_metrics(
+            {
+                "val_average_precision": metrics["average_precision"],
+                "val_accuracy": metrics["accuracy"],
+                "val_precision": metrics["precision"],
+                "val_recall": metrics["recall"],
+                "val_f1": metrics["f1"],
+                "fit_seconds": metrics["fit_seconds"],
+            }
+        )
 
         # Record confusion matrix as an artifact
-        mlflow.log_dict({
-            "labels": [0, 1],
-            "matrix": metrics["confusion_matrix"]
-        }, "confusion_matrix.json")
+        mlflow.log_dict(
+            {"labels": [0, 1], "matrix": metrics["confusion_matrix"]},
+            "confusion_matrix.json",
+        )
 
         # Record configuration and provenance
-        mlflow.log_dict({
-            "features": all_features,
-            "positive_class": "Churn=Yes (1)",
-            "threshold": 0.5,
-            "split_seed": 42,
-            "split_allocations": "reports/split_allocations.json",
-            "source_sha256": source_hash,
-            "git_commit": git_commit,
-            "git_dirty": git_dirty,
-            "selection_metric": "val_average_precision"
-        }, "provenance.json")
+        mlflow.log_dict(
+            {
+                "features": all_features,
+                "positive_class": "Churn=Yes (1)",
+                "threshold": 0.5,
+                "split_seed": 42,
+                "split_allocations": "reports/split_allocations.json",
+                "source_sha256": source_hash,
+                "git_commit": git_commit,
+                "git_dirty": git_dirty,
+                "selection_metric": "val_average_precision",
+            },
+            "provenance.json",
+        )
 
         print(f"\nMLflow run: {name}")
         print("Run ID:", run.info.run_id)
@@ -410,10 +359,7 @@ for name, classifier in models.items():
 
 
 # Sort models by Average Precision (highest first)
-results.sort(
-    key=lambda result: result["average_precision"],
-    reverse=True
-)
+results.sort(key=lambda result: result["average_precision"], reverse=True)
 
 print("\n=== MODEL COMPARISON ===")
 
@@ -436,14 +382,10 @@ with report_path.open("w", encoding="utf-8") as file:
 
 # Select only among learned classifiers
 learned_results = [
-    result for result in results
-    if result["model"] != "Majority Baseline"
+    result for result in results if result["model"] != "Majority Baseline"
 ]
 
-best_result = max(
-    learned_results,
-    key=lambda result: result["average_precision"]
-)
+best_result = max(learned_results, key=lambda result: result["average_precision"])
 
 best_model_name = best_result["model"]
 selected_pipeline = fitted_models[best_model_name]
@@ -454,10 +396,10 @@ print("Average Precision:", best_result["average_precision"])
 print("Results saved to:", report_path)
 
 
-
-import joblib
 import hashlib
 import sys
+
+import joblib
 import sklearn
 
 # Create output directories
@@ -482,27 +424,22 @@ metadata = {
     "positive_class": "Churn=Yes (1)",
     "prediction_threshold": 0.5,
     "random_seed": 42,
-    "features": {
-        "numeric": numeric_features,
-        "categorical": categorical_features
-    },
+    "features": {"numeric": numeric_features, "categorical": categorical_features},
     "preprocessing": {
         "numeric_imputer": "median",
         "numeric_scaler": "StandardScaler",
         "categorical_imputer": "most_frequent",
-        "categorical_encoder": "OneHotEncoder(handle_unknown='ignore')"
+        "categorical_encoder": "OneHotEncoder(handle_unknown='ignore')",
     },
     "source_sha256": source_hash,
     "source_path": str(source.relative_to(project_root)),
-    "model_params": selected_pipeline.named_steps[
-        "classifier"
-    ].get_params(),
+    "model_params": selected_pipeline.named_steps["classifier"].get_params(),
     "environment": {
         "python": sys.version,
         "pandas": pd.__version__,
         "sklearn": sklearn.__version__,
-        "joblib": joblib.__version__
-    }
+        "joblib": joblib.__version__,
+    },
 }
 
 metadata_path = models_dir / "selected_pipeline_metadata.json"
@@ -523,17 +460,13 @@ expected_path = evidence_dir / "expected_predictions.json"
 
 sample = X_valid_full.head(5).copy()
 
-sample.to_json(
-    sample_path,
-    orient="records",
-    indent=2
-)
+sample.to_json(sample_path, orient="records", indent=2)
 
 expected = {
     "predictions": selected_pipeline.predict(sample).tolist(),
     "probabilities": selected_pipeline.predict_proba(sample)[
         :, list(selected_pipeline.classes_).index(1)
-    ].tolist()
+    ].tolist(),
 }
 
 with expected_path.open("w", encoding="utf-8") as file:
@@ -544,15 +477,12 @@ print("Sample:", sample_path)
 print("Expected predictions:", expected_path)
 
 
-
 import numpy as np
 
 print("\n=== PREPROCESSING RELIABILITY ===")
 
 # Access fitted numeric preprocessing
-numeric_pipe = selected_pipeline.named_steps[
-    "preprocessor"
-].named_transformers_["num"]
+numeric_pipe = selected_pipeline.named_steps["preprocessor"].named_transformers_["num"]
 
 imputer = numeric_pipe.named_steps["imputer"]
 
@@ -610,9 +540,7 @@ except (ValueError, KeyError) as error:
     print("Missing required feature: PASSED")
     print("Error type:", type(error).__name__)
 else:
-    raise AssertionError(
-        "FAILED: Model accepted a missing required feature"
-    )
+    raise AssertionError("FAILED: Model accepted a missing required feature")
 
 
 # Save exact customer allocations for reproducibility
@@ -623,7 +551,7 @@ split_record = {
     "stratification_target": "Churn",
     "train_customer_ids": train_df["customerID"].tolist(),
     "validation_customer_ids": valid_df["customerID"].tolist(),
-    "test_customer_ids": test_df["customerID"].tolist()
+    "test_customer_ids": test_df["customerID"].tolist(),
 }
 
 split_path = project_root / "reports" / "split_allocations.json"
@@ -648,15 +576,13 @@ input_example = X_train_full.head(3).copy()
 
 # Log the complete fitted pipeline
 with mlflow.start_run(run_id=selected_run_id):
-
     model_info = mlflow.sklearn.log_model(
         sk_model=selected_pipeline,
         name="churn_pipeline",
         input_example=input_example,
-        serialization_format="cloudpickle"
+        serialization_format="cloudpickle",
     )
 
     print("\n=== MLFLOW MODEL LOGGED ===")
     print("Source Run ID:", selected_run_id)
     print("Model URI:", model_info.model_uri)
-
