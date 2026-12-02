@@ -35,3 +35,6 @@ jobs:
 
       - name: Run automated tests
         run: uv run --locked pytest tests/ -q
+
+      - name: Audit Python dependencies
+        run: uv run --locked pip-audit
